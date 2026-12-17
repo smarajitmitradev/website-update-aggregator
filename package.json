@@ -1,0 +1,28 @@
+{
+  "name": "website-update-aggregator-backend",
+  "version": "1.0.0",
+  "description": "Backend API and scheduled content aggregator for the Website Update Aggregator platform",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed:admin": "node src/seeds/createAdmin.js",
+    "seed:dev": "node src/seeds/sampleData.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cheerio": "^1.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-validator": "^7.2.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.13.3",
+    "node-cron": "^4.6.0",
+    "rss-parser": "^3.13.0"
+  }
+}
