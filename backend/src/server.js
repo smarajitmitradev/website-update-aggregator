@@ -15,7 +15,11 @@ const origins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',').
 
 app.disable('x-powered-by');
 if (process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  // Website logos and article images are loaded from the source sites.
+  contentSecurityPolicy: { directives: { 'img-src': ["'self'", 'data:', 'https:'] } },
+}));
 app.use(cors({
   origin(origin, callback) {
     if (!origin || origins.includes(origin)) return callback(null, true);
@@ -42,6 +46,13 @@ app.get('/health', (req, res) => {
   res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'database unavailable' });
 });
 app.use('/api', apiRoutes);
+// In production the built frontend is placed in ./public and served from the same domain.
+const publicDir = path.join(__dirname, '..', 'public');
+app.use(express.static(publicDir));
+app.get('*', (req, res, next) => {
+  if (req.path === '/api' || req.path.startsWith('/api/') || req.path.startsWith('/uploads/') || !req.accepts('html')) return next();
+  res.sendFile(path.join(publicDir, 'index.html'), (error) => { if (error) next(); });
+});
 app.use(notFound);
 app.use(errorHandler);
 

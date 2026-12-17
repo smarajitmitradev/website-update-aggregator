@@ -1,0 +1,72 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_URL: /api
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend
+          path: frontend/dist
+          retention-days: 1
+
+  # Publishes a ready-to-run app to the "production" branch, which Hostinger deploys.
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: ${{ runner.temp }}/public
+      - name: Publish production branch
+        run: |
+          out="$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin production >/dev/null; then
+            git worktree add -B production "$out" origin/production
+          else
+            git worktree add --detach "$out"
+            git -C "$out" checkout --orphan production
+          fi
+          git -C "$out" rm -rfq --ignore-unmatch .
+          cp -r backend/package.json backend/package-lock.json backend/src "$out/"
+          cp -r "$RUNNER_TEMP/public" "$out/public"
+          printf 'node_modules/\n.env\n' > "$out/.gitignore"
+          git -C "$out" add -A
+          git -C "$out" diff --cached --quiet && exit 0
+          git -C "$out" commit -qm "Release $GITHUB_SHA"
+          git -C "$out" push origin production
